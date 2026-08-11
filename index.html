@@ -1,0 +1,1076 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Analisis DTH vs Laporan Uang Masuk</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root, [data-theme="dark"] {
+      --bg: #0b0f19; --surface: #121826; --surface2: #1a2234;
+      --border: rgba(255,255,255,.10); --text: #e8eef8; --text-strong: #ffffff;
+      --muted: #9aa8c0; --primary: #3b82f6; --primary-glow: rgba(59,130,246,.35);
+      --success: #10b981; --warning: #f59e0b; --danger: #ef4444; --info: #06b6d4;
+      --radius: 14px; --thead-bg: #0f1520; --row-odd: rgba(255,255,255,.035);
+      --row-hover: rgba(59,130,246,.12); --card-shadow: 0 8px 24px rgba(0,0,0,.35);
+      --topbar-bg: linear-gradient(180deg, rgba(18,24,38,.97), rgba(18,24,38,.90));
+      --grid-line: rgba(59,130,246,.04); --input-bg: #1a2234;
+      --badge-lunas-bg: rgba(16,185,129,.22); --badge-lunas-fg: #6ee7b7;
+      --badge-titip-bg: rgba(245,158,11,.22); --badge-titip-fg: #fcd34d;
+      --badge-belum-bg: rgba(239,68,68,.22); --badge-belum-fg: #fca5a5;
+      --badge-tanpa-bg: rgba(6,182,212,.22); --badge-tanpa-fg: #67e8f9;
+      --sisa: #f87171;
+    }
+    [data-theme="light"] {
+      --bg: #f0f2f7; --surface: #ffffff; --surface2: #f5f7fb;
+      --border: rgba(0,0,0,.10); --text: #1e293b; --text-strong: #0f172a;
+      --muted: #64748b; --primary: #2563eb; --primary-glow: rgba(37,99,235,.20);
+      --success: #059669; --warning: #d97706; --danger: #dc2626; --info: #0891b2;
+      --thead-bg: #1e293b; --row-odd: rgba(0,0,0,.025); --row-hover: rgba(37,99,235,.07);
+      --card-shadow: 0 4px 16px rgba(0,0,0,.08);
+      --topbar-bg: linear-gradient(180deg, #ffffff, #f8fafc);
+      --grid-line: rgba(37,99,235,.05); --input-bg: #ffffff;
+      --badge-lunas-bg: rgba(5,150,105,.12); --badge-lunas-fg: #047857;
+      --badge-titip-bg: rgba(217,119,6,.12); --badge-titip-fg: #b45309;
+      --badge-belum-bg: rgba(220,38,38,.12); --badge-belum-fg: #b91c1c;
+      --badge-tanpa-bg: rgba(8,145,178,.12); --badge-tanpa-fg: #0e7490;
+      --sisa: #dc2626;
+    }
+    * { box-sizing: border-box; }
+    body {
+      background: var(--bg); color: var(--text);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      min-height: 100vh; margin: 0; transition: background .25s, color .25s;
+    }
+    body::before {
+      content: ''; position: fixed; inset: 0; z-index: -1;
+      background-image:
+        linear-gradient(var(--grid-line) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+      background-size: 40px 40px;
+    }
+    .topbar {
+      background: var(--topbar-bg); backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border); padding: .65rem 0;
+      position: sticky; top: 0; z-index: 100;
+    }
+    .topbar h1 {
+      font-size: 1.05rem; font-weight: 700; letter-spacing: -.02em; margin: 0;
+      background: linear-gradient(90deg, #60a5fa, #a78bfa);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    [data-theme="light"] .topbar h1 {
+      background: linear-gradient(90deg, #2563eb, #7c3aed);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .topbar .sub { font-size: .68rem; color: var(--muted); }
+    .theme-btn {
+      width: 34px; height: 34px; border-radius: 9px;
+      border: 1px solid var(--border); background: var(--surface2);
+      color: var(--muted); display: flex; align-items: center; justify-content: center;
+      cursor: pointer; transition: all .2s; font-size: 1rem;
+    }
+    .theme-btn:hover { border-color: var(--primary); color: var(--primary); box-shadow: 0 0 0 3px var(--primary-glow); }
+    .main-wrap { padding: .75rem 1.1rem 1.5rem; max-width: 100%; }
+
+    .main-nav {
+      display: flex; gap: .35rem; margin-bottom: .85rem;
+      border-bottom: 1px solid var(--border); padding-bottom: 0;
+    }
+    .main-nav .nav-btn {
+      background: transparent; border: none; color: var(--muted);
+      font-size: .82rem; font-weight: 600; padding: .55rem 1.1rem;
+      border-bottom: 2px solid transparent; cursor: pointer;
+      transition: all .15s; display: flex; align-items: center; gap: .4rem;
+    }
+    .main-nav .nav-btn:hover { color: var(--primary); }
+    .main-nav .nav-btn.active { color: var(--primary); border-bottom-color: var(--primary); }
+    .main-nav .nav-btn .dot {
+      width: 7px; height: 7px; border-radius: 50%; background: var(--muted);
+      transition: background .2s;
+    }
+    .main-nav .nav-btn.ready .dot { background: var(--success); box-shadow: 0 0 6px var(--success); }
+    .main-nav .nav-btn .cnt {
+      font-size: .65rem; background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 999px; padding: .1rem .4rem; color: var(--muted);
+    }
+
+    .upload-bar {
+      display: flex; flex-wrap: wrap; gap: .6rem; align-items: center;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: .55rem .8rem; margin-bottom: .7rem;
+    }
+    .upload-bar .file-chip {
+      display: inline-flex; align-items: center; gap: .4rem;
+      background: var(--surface2); border: 1px dashed var(--border);
+      border-radius: 8px; padding: .35rem .7rem; cursor: pointer;
+      font-size: .78rem; color: var(--muted); transition: all .15s; max-width: 360px;
+    }
+    .upload-bar .file-chip:hover { border-color: var(--primary); color: var(--primary); }
+    .upload-bar .file-chip.has-file {
+      border-style: solid; border-color: var(--success); color: var(--success);
+      background: rgba(16,185,129,.08);
+    }
+    .upload-bar .file-chip .fn {
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px;
+    }
+    .btn-glow {
+      background: linear-gradient(135deg, #3b82f6, #6366f1); border: none;
+      color: #fff !important; font-weight: 600; border-radius: 8px;
+      padding: .4rem 1rem; font-size: .8rem;
+      box-shadow: 0 4px 16px var(--primary-glow); transition: transform .15s;
+    }
+    .btn-glow:hover:not(:disabled) { transform: translateY(-1px); color: #fff !important; }
+    .btn-glow:disabled { opacity: .4; cursor: not-allowed; }
+    .btn-ghost {
+      background: transparent; border: 1px solid var(--border); color: var(--muted);
+      border-radius: 8px; font-size: .75rem; padding: .3rem .6rem; transition: all .15s;
+    }
+    .btn-ghost:hover:not(:disabled) { border-color: var(--success); color: var(--success); }
+    .btn-ghost:disabled { opacity: .4; }
+
+    .filter-bar {
+      display: flex; flex-wrap: wrap; gap: .35rem; align-items: center;
+      margin: 0 0 .65rem; padding: .35rem .65rem;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+    }
+    .filter-bar label { font-size: .7rem; color: var(--muted); margin: 0; white-space: nowrap; }
+    .month-pills { display: flex; flex-wrap: wrap; gap: .25rem; }
+    .month-pill {
+      font-size: .68rem; padding: .15rem .5rem; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--surface2);
+      color: var(--muted); cursor: pointer; transition: all .15s; user-select: none;
+    }
+    .month-pill:hover { border-color: var(--primary); color: var(--primary); }
+    .month-pill.active {
+      background: rgba(59,130,246,.18); border-color: var(--primary);
+      color: var(--primary); font-weight: 600;
+    }
+    .month-pill.all-active {
+      background: rgba(167,139,250,.18); border-color: #a78bfa;
+      color: #7c3aed; font-weight: 600;
+    }
+    [data-theme="dark"] .month-pill.all-active { color: #c4b5fd; }
+
+    .summary-row {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: .5rem; margin-bottom: .65rem;
+    }
+    @media (max-width: 992px) { .summary-row { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 576px) { .summary-row { grid-template-columns: 1fr; } }
+    .s-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: .45rem .7rem;
+      display: flex; align-items: center; gap: .55rem;
+      position: relative; overflow: hidden;
+    }
+    .s-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; }
+    .s-card.lunas::before { background: var(--success); }
+    .s-card.titip::before { background: var(--warning); }
+    .s-card.belum::before { background: var(--danger); }
+    .s-card.tanpa::before { background: var(--info); }
+    .s-card .ico {
+      width: 30px; height: 30px; border-radius: 8px;
+      display: flex; align-items: center; justify-content: center; font-size: .95rem; flex-shrink: 0;
+    }
+    .s-card.lunas .ico { background: rgba(16,185,129,.15); color: var(--success); }
+    .s-card.titip .ico { background: rgba(245,158,11,.15); color: var(--warning); }
+    .s-card.belum .ico { background: rgba(239,68,68,.15); color: var(--danger); }
+    .s-card.tanpa .ico { background: rgba(6,182,212,.15); color: var(--info); }
+    .s-card .num { font-size: 1.15rem; font-weight: 700; line-height: 1.1; color: var(--text-strong); }
+    .s-card .lbl { font-size: .62rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+    .s-card .amt { font-size: .65rem; color: var(--muted); }
+
+    .sub-tabs {
+      display: flex; gap: .15rem; border-bottom: 1px solid var(--border);
+      overflow-x: auto; margin-bottom: .5rem;
+    }
+    .sub-tabs .st {
+      background: transparent; border: none; color: var(--muted);
+      font-size: .78rem; font-weight: 600; padding: .4rem .75rem;
+      border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap;
+    }
+    .sub-tabs .st:hover { color: var(--primary); }
+    .sub-tabs .st.active { color: var(--primary); border-bottom-color: var(--primary); }
+    .sub-tabs .st .badge { font-size: .6rem; margin-left: .2rem; }
+
+    .table-toolbar {
+      display: flex; justify-content: space-between; align-items: center;
+      margin: .45rem 0 .35rem; gap: .5rem; flex-wrap: wrap;
+    }
+    .table-toolbar h5 { font-size: .85rem; margin: 0; font-weight: 600; color: var(--text-strong); }
+    .search-box {
+      background: var(--input-bg); border: 1px solid var(--border); color: var(--text);
+      border-radius: 8px; font-size: .75rem; padding: .28rem .6rem; max-width: 240px; width: 100%;
+    }
+    .search-box:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-glow); }
+    .search-box::placeholder { color: var(--muted); }
+    .table-container {
+      max-height: 58vh; overflow: auto; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--surface);
+    }
+    .table {
+      color: var(--text) !important; margin: 0;
+      --bs-table-color: var(--text); --bs-table-bg: transparent;
+      --bs-table-striped-color: var(--text); --bs-table-striped-bg: var(--row-odd);
+      --bs-table-hover-color: var(--text); --bs-table-hover-bg: var(--row-hover);
+      --bs-table-border-color: var(--border);
+    }
+    .table thead th {
+      position: sticky; top: 0; z-index: 5;
+      background: var(--thead-bg) !important; color: #f1f5f9 !important;
+      font-size: .68rem; font-weight: 600; text-transform: uppercase; letter-spacing: .03em;
+      white-space: nowrap; border-bottom: 1px solid var(--border) !important; padding: .45rem .55rem;
+    }
+    .table td {
+      font-size: .76rem; vertical-align: middle; color: var(--text) !important;
+      border-color: var(--border) !important; padding: .35rem .55rem; white-space: nowrap; background: transparent;
+    }
+    .table-striped > tbody > tr:nth-of-type(odd) > * { background: var(--row-odd) !important; color: var(--text) !important; }
+    .table-hover > tbody > tr:hover > * { background: var(--row-hover) !important; color: var(--text) !important; }
+    .table-bordered > :not(caption) > * > * { border-color: var(--border) !important; color: var(--text) !important; }
+    .rp { font-variant-numeric: tabular-nums; }
+    .sisa-val { color: var(--sisa) !important; font-weight: 600; }
+    .badge-status { font-size: .64rem; font-weight: 600; padding: .2em .45em; border-radius: 6px; }
+    .badge-LUNAS { background: var(--badge-lunas-bg); color: var(--badge-lunas-fg); }
+    .badge-TITIP { background: var(--badge-titip-bg); color: var(--badge-titip-fg); }
+    .badge-BELUM_BAYAR { background: var(--badge-belum-bg); color: var(--badge-belum-fg); }
+    .badge-BAYAR_TANPA_TAGIHAN_DTH { background: var(--badge-tanpa-bg); color: var(--badge-tanpa-fg); }
+
+    .empty-state { text-align: center; padding: 3rem 1rem; color: var(--muted); }
+    .empty-state i { font-size: 2.2rem; opacity: .4; display: block; margin-bottom: .6rem; }
+    .empty-state p { font-size: .85rem; margin: 0; }
+
+    #loadingOverlay {
+      position: fixed; inset: 0; background: rgba(11,15,25,.8);
+      backdrop-filter: blur(6px); display: none; z-index: 9999;
+      align-items: center; justify-content: center;
+    }
+    [data-theme="light"] #loadingOverlay { background: rgba(240,242,247,.85); }
+    .spinner-border { width: 2.3rem; height: 2.3rem; color: var(--primary); }
+    footer { text-align: center; font-size: .68rem; color: var(--muted); padding: 1rem 0 .3rem; }
+    .ringkasan-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: .8rem;
+    }
+    .ringkasan-card h5 { color: var(--text-strong); }
+    .stat-line { font-size: .72rem; color: var(--muted); }
+    .stat-line strong { color: var(--text); }
+  </style>
+</head>
+<body>
+  <div id="loadingOverlay">
+    <div class="text-center">
+      <div class="spinner-border mb-3"></div>
+      <div style="color:var(--primary);font-weight:600;font-size:.85rem">Memproses data...</div>
+    </div>
+  </div>
+
+  <div class="topbar">
+    <div class="main-wrap d-flex align-items-center justify-content-between" style="padding-top:0;padding-bottom:0">
+      <div>
+        <h1><i class="bi bi-cpu me-1" style="-webkit-text-fill-color:#60a5fa"></i>Analisis DTH × Laporan</h1>
+        <div class="sub">Client-side · Data tidak dikirim ke server</div>
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        <button class="btn-ghost" id="btnDownload" disabled>
+          <i class="bi bi-download me-1"></i>Export Analisa
+        </button>
+        <button class="theme-btn" id="themeToggle" title="Mode terang / gelap">
+          <i class="bi bi-sun-fill" id="themeIcon"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="main-wrap">
+    <div class="main-nav">
+      <button class="nav-btn active" data-tab="dth" id="navDth">
+        <span class="dot" id="dotDth"></span>
+        <i class="bi bi-file-earmark-spreadsheet"></i> DTH
+        <span class="cnt" id="cntDth">0</span>
+      </button>
+      <button class="nav-btn" data-tab="laporan" id="navLap">
+        <span class="dot" id="dotLap"></span>
+        <i class="bi bi-cash-stack"></i> Laporan Uang Masuk
+        <span class="cnt" id="cntLap">0</span>
+      </button>
+      <button class="nav-btn" data-tab="analisa" id="navAnalisa">
+        <span class="dot" id="dotAnalisa"></span>
+        <i class="bi bi-graph-up-arrow"></i> Analisa
+        <span class="cnt" id="cntAnalisa">0</span>
+      </button>
+    </div>
+
+    <!-- TAB DTH -->
+    <div class="tab-panel" id="panelDth">
+      <div class="upload-bar">
+        <div class="file-chip" id="chipDth" onclick="document.getElementById('fileDth').click()">
+          <i class="bi bi-upload"></i>
+          <span class="fn" id="labelDth">Pilih file DTH Sales &amp; Cash Dropping (.xlsx)</span>
+          <input type="file" id="fileDth" accept=".xlsx,.xls" class="d-none" />
+        </div>
+        <span class="stat-line" id="statDth"></span>
+      </div>
+      <div class="table-toolbar">
+        <h5>Data DTH (hasil parse)</h5>
+        <input type="search" class="search-box" placeholder="Cari faktur / outlet / sales..." data-table="tblDthRaw" />
+      </div>
+      <div class="table-container" id="wrapDth">
+        <div class="empty-state" id="emptyDth">
+          <i class="bi bi-file-earmark-excel"></i>
+          <p>Upload file DTH untuk melihat data di sini</p>
+        </div>
+        <table class="table table-sm table-striped table-hover d-none" id="tblDthRaw">
+          <thead><tr>
+            <th>No Faktur</th><th>Nama Outlet</th><th>Alamat</th><th>Salesman</th>
+            <th>Tgl Nota</th><th>Tgl Tempo</th><th>Tagihan</th><th>Ket</th><th>Sheet</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB LAPORAN -->
+    <div class="tab-panel d-none" id="panelLaporan">
+      <div class="upload-bar">
+        <div class="file-chip" id="chipLap" onclick="document.getElementById('fileLap').click()">
+          <i class="bi bi-upload"></i>
+          <span class="fn" id="labelLap">Pilih file Laporan Uang Masuk Harian (.xlsx)</span>
+          <input type="file" id="fileLap" accept=".xlsx,.xls" class="d-none" />
+        </div>
+        <span class="stat-line" id="statLap"></span>
+      </div>
+      <div class="table-toolbar">
+        <h5>Data Laporan Uang Masuk (hasil parse)</h5>
+        <input type="search" class="search-box" placeholder="Cari faktur / toko / sales..." data-table="tblLapRaw" />
+      </div>
+      <div class="table-container" id="wrapLap">
+        <div class="empty-state" id="emptyLap">
+          <i class="bi bi-file-earmark-excel"></i>
+          <p>Upload file Laporan untuk melihat data di sini</p>
+        </div>
+        <table class="table table-sm table-striped table-hover d-none" id="tblLapRaw">
+          <thead><tr>
+            <th>No Faktur</th><th>Sales</th><th>Nama Toko</th><th>Alamat</th>
+            <th>Tagihan</th><th>Minyak Cash</th><th>Minyak TF</th><th>Rupa Cash</th><th>Rupa TF</th>
+            <th>Total Bayar</th><th>Ket</th><th>Section</th><th>Sheet</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB ANALISA -->
+    <div class="tab-panel d-none" id="panelAnalisa">
+      <div class="upload-bar">
+        <span class="stat-line" id="statAnalisaReady">Upload file di tab <strong>DTH</strong> dan <strong>Laporan</strong> terlebih dahulu</span>
+        <button class="btn-glow ms-auto" id="btnProcess" disabled>
+          <i class="bi bi-play-fill me-1"></i>Jalankan Analisa
+        </button>
+      </div>
+
+      <div id="resultSection" style="display:none">
+        <div class="filter-bar">
+          <label><i class="bi bi-funnel me-1"></i>Filter Bulan:</label>
+          <div class="month-pills" id="monthPills"></div>
+          <button class="btn-ghost ms-auto" id="btnResetFilter" style="font-size:.68rem;padding:.18rem .45rem">
+            <i class="bi bi-arrow-counterclockwise me-1"></i>Reset
+          </button>
+        </div>
+        <div class="summary-row" id="summaryCards"></div>
+
+        <div class="sub-tabs" id="analisaSubTabs">
+          <button class="st active" data-sub="ringkasan">RINGKASAN</button>
+          <button class="st" data-sub="lunas">LUNAS <span class="badge bg-success" id="badgeLunas">0</span></button>
+          <button class="st" data-sub="titip">TITIP <span class="badge bg-warning text-dark" id="badgeTitip">0</span></button>
+          <button class="st" data-sub="belum">BELUM BAYAR <span class="badge bg-danger" id="badgeBelum">0</span></button>
+          <button class="st" data-sub="tanpa">BAYAR TANPA DTH <span class="badge bg-info text-dark" id="badgeTanpa">0</span></button>
+          <button class="st" data-sub="semua">SEMUA DATA <span class="badge bg-secondary" id="badgeSemua">0</span></button>
+        </div>
+
+        <div id="sub-ringkasan">
+          <div class="ringkasan-card">
+            <h5 class="mb-2" style="font-size:.85rem">Ringkasan Status Faktur</h5>
+            <div class="table-responsive">
+              <table class="table table-bordered table-hover mb-0" id="tblRingkasan">
+                <thead><tr><th>Status</th><th>Jumlah Faktur</th><th>Total Tagihan (DTH)</th><th>Total Bayar</th><th>Sisa</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        <div id="sub-lunas" class="d-none">
+          <div class="table-toolbar">
+            <h5>Faktur Lunas</h5>
+            <input type="search" class="search-box" placeholder="Cari..." data-table="tblLunas" />
+          </div>
+          <div class="table-container">
+            <table class="table table-sm table-striped table-hover" id="tblLunas">
+              <thead><tr>
+                <th>No Faktur</th><th>Nama Outlet</th><th>Salesman</th><th>Tagihan DTH</th>
+                <th>Total Bayar</th><th>Minyak Cash</th><th>Minyak TF</th><th>Rupa Cash</th><th>Rupa TF</th>
+                <th>Sheet DTH</th><th>Sheet Laporan</th>
+              </tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+        <div id="sub-titip" class="d-none">
+          <div class="table-toolbar">
+            <h5>Faktur Titip</h5>
+            <input type="search" class="search-box" placeholder="Cari..." data-table="tblTitip" />
+          </div>
+          <div class="table-container">
+            <table class="table table-sm table-striped table-hover" id="tblTitip">
+              <thead><tr>
+                <th>No Faktur</th><th>Nama Outlet</th><th>Salesman</th><th>Tagihan DTH</th>
+                <th>Total Bayar</th><th>Sisa</th><th>Minyak Cash</th><th>Minyak TF</th>
+                <th>Rupa Cash</th><th>Rupa TF</th><th>Ket</th><th>Sheet DTH</th><th>Sheet Laporan</th>
+              </tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+        <div id="sub-belum" class="d-none">
+          <div class="table-toolbar">
+            <h5>Faktur Belum Bayar</h5>
+            <input type="search" class="search-box" placeholder="Cari..." data-table="tblBelum" />
+          </div>
+          <div class="table-container">
+            <table class="table table-sm table-striped table-hover" id="tblBelum">
+              <thead><tr>
+                <th>No Faktur</th><th>Nama Outlet</th><th>Salesman</th><th>Tagihan DTH</th><th>Ket DTH</th><th>Sheet DTH</th>
+              </tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+        <div id="sub-tanpa" class="d-none">
+          <div class="table-toolbar">
+            <h5>Bayar tanpa Tagihan di DTH</h5>
+            <input type="search" class="search-box" placeholder="Cari..." data-table="tblTanpa" />
+          </div>
+          <div class="table-container">
+            <table class="table table-sm table-striped table-hover" id="tblTanpa">
+              <thead><tr>
+                <th>No Faktur</th><th>Nama Toko</th><th>Sales</th><th>Tagihan Laporan</th>
+                <th>Total Bayar</th><th>Minyak Cash</th><th>Minyak TF</th><th>Rupa Cash</th><th>Rupa TF</th>
+                <th>Ket</th><th>Sheet Laporan</th><th>Section</th>
+              </tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+        <div id="sub-semua" class="d-none">
+          <div class="table-toolbar">
+            <h5>Semua Data (Merge)</h5>
+            <input type="search" class="search-box" placeholder="Cari..." data-table="tblSemua" />
+          </div>
+          <div class="table-container">
+            <table class="table table-sm table-striped table-hover" id="tblSemua">
+              <thead><tr>
+                <th>No Faktur</th><th>Status</th><th>Nama Outlet</th><th>Salesman DTH</th>
+                <th>Tagihan DTH</th><th>Total Bayar</th><th>Sisa</th>
+                <th>Minyak Cash</th><th>Minyak TF</th><th>Rupa Cash</th><th>Rupa TF</th>
+                <th>Sheet DTH</th><th>Sheet Laporan</th>
+              </tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <footer>Analisis DTH vs Laporan Uang Masuk · Diproses 100% di browser</footer>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    const BULAN = { '01':'Januari','02':'Februari','03':'Maret','04':'April','05':'Mei','06':'Juni',
+      '07':'Juli','08':'Agustus','09':'September','10':'Oktober','11':'November','12':'Desember' };
+    function sheetToMonthKey(sn) {
+      const m = String(sn).match(/(\d{1,2})-(\d{1,2})/);
+      if (m) return m[2].padStart(2, '0');
+      const m2 = String(sn).match(/(\d{1,2})/);
+      return m2 ? m2[1].padStart(2, '0') : sn;
+    }
+    function monthLabel(key) { return BULAN[key] || key; }
+
+    const htmlEl = document.documentElement;
+    function applyTheme(theme) {
+      htmlEl.setAttribute('data-theme', theme);
+      localStorage.setItem('dth-theme', theme);
+      document.getElementById('themeIcon').className = theme === 'dark' ? 'bi bi-sun-fill' : 'bi bi-moon-stars-fill';
+    }
+    applyTheme(localStorage.getItem('dth-theme') || 'dark');
+    document.getElementById('themeToggle').addEventListener('click', () => {
+      applyTheme(htmlEl.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+    });
+
+    const fmtRp = (n) => (n == null || isNaN(n)) ? '-' : 'Rp ' + Number(n).toLocaleString('id-ID');
+    const toFloat = (x) => {
+      if (x == null || x === '') return 0;
+      const n = parseFloat(String(x).replace(/[^0-9.-]/g, ''));
+      return isNaN(n) ? 0 : n;
+    };
+    const isFaktur = (v) => v != null && String(v).trim().startsWith('011');
+    const cleanStr = (v) => (v == null || v === '' || String(v) === 'NaN' || String(v) === 'nan') ? '' : String(v).trim();
+    const fmtDate = (v) => {
+      if (!v) return '';
+      if (v instanceof Date) return v.toLocaleDateString('id-ID');
+      const s = String(v);
+      if (s.includes('T') || s.match(/^\d{4}-\d{2}-\d{2}/)) return s.slice(0, 10);
+      return s;
+    };
+
+    document.querySelectorAll('.main-nav .nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.main-nav .nav-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('d-none'));
+        const map = { dth: 'panelDth', laporan: 'panelLaporan', analisa: 'panelAnalisa' };
+        document.getElementById(map[btn.dataset.tab]).classList.remove('d-none');
+      });
+    });
+
+    document.querySelectorAll('#analisaSubTabs .st').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#analisaSubTabs .st').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        ['ringkasan','lunas','titip','belum','tanpa','semua'].forEach(id => {
+          document.getElementById('sub-' + id).classList.toggle('d-none', id !== btn.dataset.sub);
+        });
+      });
+    });
+
+    let allDth = [], allLap = [], resultData = null;
+    let activeMonths = new Set();
+
+    function setupFile(inputId, chipId, labelId, onLoad) {
+      const input = document.getElementById(inputId);
+      const chip = document.getElementById(chipId);
+      const label = document.getElementById(labelId);
+      input.addEventListener('change', async () => {
+        if (!input.files[0]) return;
+        label.textContent = input.files[0].name;
+        chip.classList.add('has-file');
+        const overlay = document.getElementById('loadingOverlay');
+        overlay.style.display = 'flex';
+        try { await onLoad(input.files[0]); }
+        catch (e) { console.error(e); alert('Gagal baca file: ' + e.message); }
+        finally { overlay.style.display = 'none'; }
+        updateReadyState();
+      });
+    }
+
+    async function readWorkbook(file) {
+      return XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+    }
+    function sheetToRows(wb, sn) {
+      return XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, defval: null, raw: false });
+    }
+
+    setupFile('fileDth', 'chipDth', 'labelDth', async (file) => {
+      const wb = await readWorkbook(file);
+      allDth = [];
+      wb.SheetNames.forEach(sn => {
+        if (sn === 'Sheet2') return;
+        allDth = allDth.concat(parseDthSheet(sheetToRows(wb, sn), sn));
+      });
+      const uniq = new Set(allDth.map(r => r.no_faktur)).size;
+      document.getElementById('cntDth').textContent = uniq;
+      document.getElementById('statDth').innerHTML =
+        `<strong>${allDth.length}</strong> baris · <strong>${uniq}</strong> faktur unik · ${wb.SheetNames.filter(s=>s!=='Sheet2').length} sheet`;
+      document.getElementById('navDth').classList.add('ready');
+      document.getElementById('emptyDth').classList.add('d-none');
+      document.getElementById('tblDthRaw').classList.remove('d-none');
+      bindVirtualTable('tblDthRaw', allDth, r => `
+        <td>${r.no_faktur}</td><td>${r.nama_outlet}</td><td>${r.alamat}</td><td>${r.salesman_dth}</td>
+        <td>${fmtDate(r.tgl_nota)}</td><td>${fmtDate(r.tgl_tempo)}</td>
+        <td class="rp">${fmtRp(r.tagihan_dth)}</td><td>${r.ket_dth}</td><td>${r.sheet_dth}</td>`);
+      resultData = null;
+      document.getElementById('resultSection').style.display = 'none';
+      document.getElementById('btnDownload').disabled = true;
+      document.getElementById('cntAnalisa').textContent = '0';
+      document.getElementById('navAnalisa').classList.remove('ready');
+    });
+
+    setupFile('fileLap', 'chipLap', 'labelLap', async (file) => {
+      const wb = await readWorkbook(file);
+      allLap = [];
+      wb.SheetNames.forEach(sn => {
+        if (sn === 'Sheet2') return;
+        allLap = allLap.concat(parseLaporanSheet(sheetToRows(wb, sn), sn));
+      });
+      const uniq = new Set(allLap.map(r => r.no_faktur)).size;
+      document.getElementById('cntLap').textContent = uniq;
+      document.getElementById('statLap').innerHTML =
+        `<strong>${allLap.length}</strong> baris · <strong>${uniq}</strong> faktur unik · ${wb.SheetNames.filter(s=>s!=='Sheet2').length} sheet`;
+      document.getElementById('navLap').classList.add('ready');
+      document.getElementById('emptyLap').classList.add('d-none');
+      document.getElementById('tblLapRaw').classList.remove('d-none');
+      bindVirtualTable('tblLapRaw', allLap, r => `
+        <td>${r.no_faktur}</td><td>${r.sales_laporan||''}</td><td>${r.nama_toko}</td><td>${r.alamat}</td>
+        <td class="rp">${fmtRp(r.tagihan_laporan)}</td>
+        <td class="rp">${fmtRp(r.minyak_cash)}</td><td class="rp">${fmtRp(r.minyak_transfer)}</td>
+        <td class="rp">${fmtRp(r.rupa_cash)}</td><td class="rp">${fmtRp(r.rupa_transfer)}</td>
+        <td class="rp">${fmtRp(r.total_bayar)}</td>
+        <td>${r.ket_laporan}</td><td>${r.section||''}</td><td>${r.sheet_laporan}</td>`);
+      resultData = null;
+      document.getElementById('resultSection').style.display = 'none';
+      document.getElementById('btnDownload').disabled = true;
+      document.getElementById('cntAnalisa').textContent = '0';
+      document.getElementById('navAnalisa').classList.remove('ready');
+    });
+
+    function updateReadyState() {
+      const ready = allDth.length > 0 && allLap.length > 0;
+      document.getElementById('btnProcess').disabled = !ready;
+      document.getElementById('statAnalisaReady').innerHTML = ready
+        ? `Siap analisa · DTH <strong>${new Set(allDth.map(r=>r.no_faktur)).size}</strong> faktur · Laporan <strong>${new Set(allLap.map(r=>r.no_faktur)).size}</strong> faktur`
+        : 'Upload file di tab <strong>DTH</strong> dan <strong>Laporan</strong> terlebih dahulu';
+    }
+
+    function parseDthSheet(rows, sheetName) {
+      const records = [];
+      let currentSalesman = null, currentTanggal = null, i = 0;
+      while (i < rows.length) {
+        const row = rows[i];
+        if (!row) { i++; continue; }
+        if (row[0] != null && String(row[0]).includes('SALESMAN/DROPING')) {
+          for (let j = 1; j < row.length; j++) {
+            if (row[j] != null && String(row[j]).includes(':')) {
+              currentSalesman = String(row[j]).split(':').pop().trim(); break;
+            }
+          }
+          i++; continue;
+        }
+        if (row[0] != null && String(row[0]).includes('TANGGAL')) {
+          for (let j = 1; j < row.length; j++) {
+            if (row[j] != null && String(row[j]).includes(':')) {
+              currentTanggal = String(row[j]).split(':').pop().trim(); break;
+            }
+          }
+          i++; continue;
+        }
+        if (row[0] != null && String(row[0]).trim() === 'NO' && row[1] != null && String(row[1]).includes('NO FAKTUR')) {
+          i++;
+          if (i < rows.length && rows[i] && rows[i][8] != null && String(rows[i][8]).includes('CASH')) i++;
+          while (i < rows.length) {
+            const dr = rows[i];
+            if (!dr) { i++; continue; }
+            if (dr[0] != null && String(dr[0]).trim() === 'TOTAL') break;
+            if (dr[0] == null && dr[1] == null) { i++; continue; }
+            if (isFaktur(dr[1])) {
+              records.push({
+                no_faktur: String(dr[1]).trim(), nama_outlet: cleanStr(dr[2]), alamat: cleanStr(dr[3]),
+                salesman_dth: cleanStr(dr[4]) || currentSalesman, tgl_nota: dr[5], tgl_tempo: dr[6],
+                tagihan_dth: toFloat(dr[7]), ket_dth: cleanStr(dr[10]), tanggal_sheet: currentTanggal,
+                salesman_block: currentSalesman, sheet_dth: sheetName
+              });
+            }
+            i++;
+          }
+          continue;
+        }
+        i++;
+      }
+      return records;
+    }
+
+    function parseLaporanSheet(rows, sheetName) {
+      const records = [];
+      let currentSection = null, currentSales = null, i = 0;
+      while (i < rows.length) {
+        const row = rows[i];
+        if (!row) { i++; continue; }
+        const rowStr = row.filter(x => x != null).map(String).join(' ');
+        if (rowStr.includes('PIUTANG TEMPO')) { currentSection = 'PIUTANG_TEMPO'; i++; continue; }
+        if (rowStr.includes('CASH DROPPING')) { currentSection = 'CASH_DROPPING'; i++; continue; }
+        if (rowStr.includes('UANG MASUK DARI PIUTANG') || rowStr.includes('UANG MASUK CASH') || rowStr.includes('TOTAL UANG MASUK')) { i++; continue; }
+        if (rowStr.includes('MENGETAHUI')) break;
+        if (row[1] != null && String(row[1]).trim() === 'NO' && rowStr.includes('NO FAKTUR')) {
+          i++;
+          while (i < rows.length) {
+            const sub = (rows[i] || []).filter(x => x != null).map(String).join(' ');
+            if (sub.includes('CASH') && sub.includes('TRANSFER')) { i++; continue; }
+            break;
+          }
+          continue;
+        }
+        if (row[1] != null && String(row[1]).trim() === 'TOTAL') { i++; continue; }
+        let no_faktur = null, faktur_col = null;
+        for (let j = 0; j < row.length; j++) {
+          if (isFaktur(row[j])) { no_faktur = String(row[j]).trim(); faktur_col = j; break; }
+        }
+        if (no_faktur && faktur_col != null) {
+          try {
+            let sales = cleanStr(row[2]);
+            if (sales && sales.length < 20) currentSales = sales; else sales = currentSales;
+            const payStart = faktur_col + 6;
+            const minyak_cash = toFloat(row[payStart]), minyak_tf = toFloat(row[payStart+1]);
+            const rupa_cash = toFloat(row[payStart+2]), rupa_tf = toFloat(row[payStart+3]);
+            let ket = '';
+            for (let k = payStart+4; k < Math.min(row.length, payStart+8); k++) {
+              const v = cleanStr(row[k]);
+              if (v === 'LUNAS' || v === 'TITIP') { ket = v; break; }
+              if (v && (v.includes('LUNAS') || v.includes('TITIP') || v.includes('TF') || v.includes('BG'))) { ket = v; break; }
+            }
+            records.push({
+              no_faktur, sales_laporan: sales || currentSales,
+              nama_toko: cleanStr(row[faktur_col+1]), alamat: cleanStr(row[faktur_col+2]),
+              tgl_faktur: row[faktur_col+3], jt: row[faktur_col+4],
+              tagihan_laporan: toFloat(row[faktur_col+5]),
+              minyak_cash, minyak_transfer: minyak_tf, rupa_cash, rupa_transfer: rupa_tf,
+              total_bayar: minyak_cash + minyak_tf + rupa_cash + rupa_tf,
+              ket_laporan: ket, section: currentSection, sheet_laporan: sheetName
+            });
+          } catch (e) {}
+        }
+        i++;
+      }
+      return records;
+    }
+
+    function categorize(row) {
+      const tagihan = row.tagihan_dth != null ? row.tagihan_dth : (row.tagihan_laporan != null ? row.tagihan_laporan : 0);
+      const bayar = row.total_bayar != null ? row.total_bayar : 0;
+      const tolerance = Math.max(1000, tagihan * 0.01);
+      if (row.tagihan_dth == null && row.tagihan_laporan != null) return 'BAYAR_TANPA_TAGIHAN_DTH';
+      if (row.tagihan_dth != null && (row.total_bayar == null || row.total_bayar === 0)) return 'BELUM_BAYAR';
+      if (bayar >= tagihan - tolerance) return 'LUNAS';
+      if (bayar > 0) return 'TITIP';
+      return 'BELUM_BAYAR';
+    }
+
+    function aggregate(dthRecs, lapRecs) {
+      const dthMap = {};
+      dthRecs.forEach(r => {
+        const k = r.no_faktur;
+        if (!dthMap[k]) dthMap[k] = { ...r, sheets: new Set([r.sheet_dth]) };
+        else {
+          if (r.tagihan_dth > (dthMap[k].tagihan_dth || 0)) dthMap[k].tagihan_dth = r.tagihan_dth;
+          dthMap[k].sheets.add(r.sheet_dth);
+          if (!dthMap[k].salesman_dth) dthMap[k].salesman_dth = r.salesman_dth;
+        }
+      });
+      Object.values(dthMap).forEach(r => { r.sheet_dth = [...r.sheets].sort().join(', '); delete r.sheets; });
+      const lapMap = {};
+      lapRecs.forEach(r => {
+        const k = r.no_faktur;
+        if (!lapMap[k]) {
+          lapMap[k] = { ...r, minyak_cash: r.minyak_cash||0, minyak_transfer: r.minyak_transfer||0,
+            rupa_cash: r.rupa_cash||0, rupa_transfer: r.rupa_transfer||0, total_bayar: r.total_bayar||0,
+            sheets: new Set([r.sheet_laporan]), kets: new Set(r.ket_laporan?[r.ket_laporan]:[]),
+            sections: new Set(r.section?[r.section]:[]) };
+        } else {
+          lapMap[k].minyak_cash += r.minyak_cash||0;
+          lapMap[k].minyak_transfer += r.minyak_transfer||0;
+          lapMap[k].rupa_cash += r.rupa_cash||0;
+          lapMap[k].rupa_transfer += r.rupa_transfer||0;
+          lapMap[k].total_bayar += r.total_bayar||0;
+          lapMap[k].sheets.add(r.sheet_laporan);
+          if (r.ket_laporan) lapMap[k].kets.add(r.ket_laporan);
+          if (r.section) lapMap[k].sections.add(r.section);
+        }
+      });
+      Object.values(lapMap).forEach(r => {
+        r.sheet_laporan = [...r.sheets].sort().join(', ');
+        r.ket_laporan = [...r.kets].sort().join(', ');
+        r.section = [...r.sections].sort().join(', ');
+        delete r.sheets; delete r.kets; delete r.sections;
+      });
+      const allKeys = new Set([...Object.keys(dthMap), ...Object.keys(lapMap)]);
+      const merged = [];
+      allKeys.forEach(k => {
+        const d = dthMap[k]||{}, l = lapMap[k]||{};
+        const row = {
+          no_faktur: k,
+          nama_outlet: d.nama_outlet || l.nama_toko || '',
+          nama_toko: l.nama_toko || d.nama_outlet || '',
+          salesman_dth: d.salesman_dth || '', sales_laporan: l.sales_laporan || '',
+          tagihan_dth: d.tagihan_dth != null ? d.tagihan_dth : null,
+          tagihan_laporan: l.tagihan_laporan != null ? l.tagihan_laporan : null,
+          total_bayar: l.total_bayar != null ? l.total_bayar : null,
+          minyak_cash: l.minyak_cash||0, minyak_transfer: l.minyak_transfer||0,
+          rupa_cash: l.rupa_cash||0, rupa_transfer: l.rupa_transfer||0,
+          ket_dth: d.ket_dth||'', ket_laporan: l.ket_laporan||'',
+          section: l.section||'', sheet_dth: d.sheet_dth||'', sheet_laporan: l.sheet_laporan||''
+        };
+        row.status = categorize(row);
+        row.sisa = Math.max(0, (row.tagihan_dth||0) - (row.total_bayar||0));
+        row._months = new Set();
+        (row.sheet_dth||'').split(',').forEach(s => { const t=s.trim(); if(t) row._months.add(sheetToMonthKey(t)); });
+        (row.sheet_laporan||'').split(',').forEach(s => { const t=s.trim(); if(t) row._months.add(sheetToMonthKey(t)); });
+        merged.push(row);
+      });
+      return merged;
+    }
+
+    document.getElementById('btnProcess').addEventListener('click', () => {
+      if (!allDth.length || !allLap.length) return;
+      const overlay = document.getElementById('loadingOverlay');
+      overlay.style.display = 'flex';
+      setTimeout(() => {
+        try {
+          const merged = aggregate(allDth, allLap);
+          const monthSet = new Set();
+          merged.forEach(r => r._months.forEach(m => monthSet.add(m)));
+          const months = [...monthSet].sort();
+          resultData = { mergedFull: merged, months };
+          activeMonths = new Set();
+          buildMonthPills(months);
+          applyFilterAndRender();
+          document.getElementById('resultSection').style.display = 'block';
+          document.getElementById('btnDownload').disabled = false;
+          document.getElementById('cntAnalisa').textContent = merged.length;
+          document.getElementById('navAnalisa').classList.add('ready');
+          document.getElementById('navAnalisa').click();
+        } catch (e) {
+          console.error(e);
+          alert('Gagal analisa: ' + e.message);
+        } finally {
+          overlay.style.display = 'none';
+        }
+      }, 50);
+    });
+
+    function buildMonthPills(months) {
+      const wrap = document.getElementById('monthPills');
+      wrap.innerHTML = '';
+      const allPill = document.createElement('span');
+      allPill.className = 'month-pill all-active';
+      allPill.textContent = 'Semua';
+      allPill.dataset.month = '__ALL__';
+      allPill.addEventListener('click', () => { activeMonths.clear(); updatePillUI(); applyFilterAndRender(); });
+      wrap.appendChild(allPill);
+      months.forEach(m => {
+        const pill = document.createElement('span');
+        pill.className = 'month-pill';
+        pill.textContent = monthLabel(m);
+        pill.dataset.month = m;
+        pill.addEventListener('click', () => {
+          if (activeMonths.has(m)) activeMonths.delete(m); else activeMonths.add(m);
+          updatePillUI(); applyFilterAndRender();
+        });
+        wrap.appendChild(pill);
+      });
+      updatePillUI();
+    }
+    function updatePillUI() {
+      document.querySelectorAll('.month-pill').forEach(p => {
+        const m = p.dataset.month;
+        if (m === '__ALL__') {
+          p.classList.toggle('all-active', activeMonths.size === 0);
+          p.classList.remove('active');
+        } else {
+          p.classList.toggle('active', activeMonths.has(m));
+          p.classList.remove('all-active');
+        }
+      });
+    }
+    document.getElementById('btnResetFilter').addEventListener('click', () => {
+      activeMonths.clear(); updatePillUI(); applyFilterAndRender();
+    });
+    function getFiltered() {
+      if (!resultData) return [];
+      if (activeMonths.size === 0) return resultData.mergedFull;
+      return resultData.mergedFull.filter(r => {
+        for (const m of r._months) if (activeMonths.has(m)) return true;
+        return false;
+      });
+    }
+    function applyFilterAndRender() { renderAll(getFiltered()); }
+
+    function renderAll(merged) {
+      const byStatus = { LUNAS: [], TITIP: [], BELUM_BAYAR: [], BAYAR_TANPA_TAGIHAN_DTH: [] };
+      merged.forEach(r => { if (byStatus[r.status]) byStatus[r.status].push(r); });
+      document.getElementById('badgeLunas').textContent = byStatus.LUNAS.length;
+      document.getElementById('badgeTitip').textContent = byStatus.TITIP.length;
+      document.getElementById('badgeBelum').textContent = byStatus.BELUM_BAYAR.length;
+      document.getElementById('badgeTanpa').textContent = byStatus.BAYAR_TANPA_TAGIHAN_DTH.length;
+      document.getElementById('badgeSemua').textContent = merged.length;
+
+      const cfg = [
+        { key: 'LUNAS', label: 'Lunas', cls: 'lunas', icon: 'bi-check-circle' },
+        { key: 'TITIP', label: 'Titip', cls: 'titip', icon: 'bi-hourglass-split' },
+        { key: 'BELUM_BAYAR', label: 'Belum Bayar', cls: 'belum', icon: 'bi-exclamation-triangle' },
+        { key: 'BAYAR_TANPA_TAGIHAN_DTH', label: 'Bayar Tanpa DTH', cls: 'tanpa', icon: 'bi-question-circle' }
+      ];
+      document.getElementById('summaryCards').innerHTML = cfg.map(c => {
+        const list = byStatus[c.key] || [];
+        const totTag = list.reduce((s, r) => s + (r.tagihan_dth || r.tagihan_laporan || 0), 0);
+        return `<div class="s-card ${c.cls}">
+          <div class="ico"><i class="bi ${c.icon}"></i></div>
+          <div>
+            <div class="lbl">${c.label}</div>
+            <div class="num">${list.length}</div>
+            <div class="amt">${fmtRp(totTag)}</div>
+          </div>
+        </div>`;
+      }).join('');
+
+      document.querySelector('#tblRingkasan tbody').innerHTML = cfg.map(c => {
+        const list = byStatus[c.key] || [];
+        const totTag = list.reduce((s, r) => s + (r.tagihan_dth || 0), 0);
+        const totBay = list.reduce((s, r) => s + (r.total_bayar || 0), 0);
+        const sisa = list.reduce((s, r) => s + (r.sisa || 0), 0);
+        return `<tr>
+          <td><strong>${c.label}</strong></td><td>${list.length}</td>
+          <td class="rp">${fmtRp(totTag)}</td><td class="rp">${fmtRp(totBay)}</td>
+          <td class="rp">${fmtRp(sisa)}</td>
+        </tr>`;
+      }).join('');
+
+      renderTable('tblLunas', byStatus.LUNAS.sort((a,b)=>(a.salesman_dth||'').localeCompare(b.salesman_dth||'')), r => `
+        <td>${r.no_faktur}</td><td>${r.nama_outlet}</td><td>${r.salesman_dth}</td>
+        <td class="rp">${fmtRp(r.tagihan_dth)}</td><td class="rp">${fmtRp(r.total_bayar)}</td>
+        <td class="rp">${fmtRp(r.minyak_cash)}</td><td class="rp">${fmtRp(r.minyak_transfer)}</td>
+        <td class="rp">${fmtRp(r.rupa_cash)}</td><td class="rp">${fmtRp(r.rupa_transfer)}</td>
+        <td>${r.sheet_dth}</td><td>${r.sheet_laporan}</td>`);
+      renderTable('tblTitip', byStatus.TITIP.sort((a,b)=>(b.sisa||0)-(a.sisa||0)), r => `
+        <td>${r.no_faktur}</td><td>${r.nama_outlet}</td><td>${r.salesman_dth}</td>
+        <td class="rp">${fmtRp(r.tagihan_dth)}</td><td class="rp">${fmtRp(r.total_bayar)}</td>
+        <td class="rp sisa-val">${fmtRp(r.sisa)}</td>
+        <td class="rp">${fmtRp(r.minyak_cash)}</td><td class="rp">${fmtRp(r.minyak_transfer)}</td>
+        <td class="rp">${fmtRp(r.rupa_cash)}</td><td class="rp">${fmtRp(r.rupa_transfer)}</td>
+        <td>${r.ket_laporan}</td><td>${r.sheet_dth}</td><td>${r.sheet_laporan}</td>`);
+      renderTable('tblBelum', byStatus.BELUM_BAYAR.sort((a,b)=>(b.tagihan_dth||0)-(a.tagihan_dth||0)), r => `
+        <td>${r.no_faktur}</td><td>${r.nama_outlet}</td><td>${r.salesman_dth}</td>
+        <td class="rp">${fmtRp(r.tagihan_dth)}</td><td>${r.ket_dth}</td><td>${r.sheet_dth}</td>`);
+      renderTable('tblTanpa', byStatus.BAYAR_TANPA_TAGIHAN_DTH.sort((a,b)=>(a.sheet_laporan||'').localeCompare(b.sheet_laporan||'')), r => `
+        <td>${r.no_faktur}</td><td>${r.nama_toko}</td><td>${r.sales_laporan}</td>
+        <td class="rp">${fmtRp(r.tagihan_laporan)}</td><td class="rp">${fmtRp(r.total_bayar)}</td>
+        <td class="rp">${fmtRp(r.minyak_cash)}</td><td class="rp">${fmtRp(r.minyak_transfer)}</td>
+        <td class="rp">${fmtRp(r.rupa_cash)}</td><td class="rp">${fmtRp(r.rupa_transfer)}</td>
+        <td>${r.ket_laporan}</td><td>${r.sheet_laporan}</td><td>${r.section}</td>`);
+      renderTable('tblSemua', merged.sort((a,b)=>a.no_faktur.localeCompare(b.no_faktur)), r => `
+        <td>${r.no_faktur}</td>
+        <td><span class="badge-status badge-${r.status}">${r.status.replace(/_/g,' ')}</span></td>
+        <td>${r.nama_outlet}</td><td>${r.salesman_dth}</td>
+        <td class="rp">${fmtRp(r.tagihan_dth)}</td><td class="rp">${fmtRp(r.total_bayar)}</td>
+        <td class="rp">${fmtRp(r.sisa)}</td>
+        <td class="rp">${fmtRp(r.minyak_cash)}</td><td class="rp">${fmtRp(r.minyak_transfer)}</td>
+        <td class="rp">${fmtRp(r.rupa_cash)}</td><td class="rp">${fmtRp(r.rupa_transfer)}</td>
+        <td>${r.sheet_dth}</td><td>${r.sheet_laporan}</td>`);
+    }
+    // ========== VIRTUAL TABLE (render only visible rows) ==========
+    const ROW_H = 32; // approx row height px
+    const BUFFER = 12; // extra rows above/below viewport
+    const vTables = {}; // id -> { data, rowFn, filtered, scrollEl }
+
+    function bindVirtualTable(tableId, data, rowFn) {
+      const table = document.getElementById(tableId);
+      if (!table) return;
+      const scrollEl = table.closest('.table-container');
+      if (!scrollEl) {
+        // fallback non-virtual
+        table.querySelector('tbody').innerHTML = data.map(r => `<tr>${rowFn(r)}</tr>`).join('');
+        return;
+      }
+      vTables[tableId] = { data, rowFn, filtered: data, scrollEl, q: '' };
+
+      // ensure spacer structure
+      let tbody = table.querySelector('tbody');
+      tbody.innerHTML = '';
+      // use a single tbody with padding rows via transform
+      if (!scrollEl._vtBound) {
+        scrollEl._vtBound = true;
+        scrollEl.addEventListener('scroll', () => {
+          const id = scrollEl.querySelector('table')?.id;
+          if (id && vTables[id]) paintVirtual(id);
+        }, { passive: true });
+      }
+      paintVirtual(tableId);
+    }
+
+    function paintVirtual(tableId) {
+      const vt = vTables[tableId];
+      if (!vt) return;
+      const { filtered, rowFn, scrollEl } = vt;
+      const table = document.getElementById(tableId);
+      const tbody = table.querySelector('tbody');
+      const total = filtered.length;
+      const viewH = scrollEl.clientHeight || 400;
+      const scrollTop = scrollEl.scrollTop;
+      const start = Math.max(0, Math.floor(scrollTop / ROW_H) - BUFFER);
+      const visible = Math.ceil(viewH / ROW_H) + BUFFER * 2;
+      const end = Math.min(total, start + visible);
+
+      const topPad = start * ROW_H;
+      const bottomPad = Math.max(0, (total - end) * ROW_H);
+
+      let html = '';
+      if (topPad > 0) html += `<tr aria-hidden="true" style="height:${topPad}px"><td colspan="20" style="padding:0;border:none;height:${topPad}px"></td></tr>`;
+      for (let i = start; i < end; i++) {
+        html += `<tr>${rowFn(filtered[i])}</tr>`;
+      }
+      if (bottomPad > 0) html += `<tr aria-hidden="true" style="height:${bottomPad}px"><td colspan="20" style="padding:0;border:none;height:${bottomPad}px"></td></tr>`;
+      tbody.innerHTML = html || '<tr><td colspan="20" style="text-align:center;color:var(--muted);padding:1.5rem">Tidak ada data</td></tr>';
+    }
+
+    function filterVirtual(tableId, query) {
+      const vt = vTables[tableId];
+      if (!vt) return;
+      vt.q = (query || '').toLowerCase();
+      if (!vt.q) {
+        vt.filtered = vt.data;
+      } else {
+        // pre-build searchable text once per row if needed
+        vt.filtered = vt.data.filter(r => {
+          // join common fields for search
+          const text = Object.values(r).filter(v => v != null && typeof v !== 'object').join(' ').toLowerCase();
+          return text.includes(vt.q);
+        });
+      }
+      vt.scrollEl.scrollTop = 0;
+      paintVirtual(tableId);
+    }
+
+    function renderTable(id, data, rowFn) {
+      bindVirtualTable(id, data, rowFn);
+    }
+
+    document.querySelectorAll('.search-box').forEach(inp => {
+      inp.addEventListener('input', () => {
+        const id = inp.dataset.table;
+        if (vTables[id]) {
+          filterVirtual(id, inp.value);
+        } else {
+          const tbl = document.getElementById(id);
+          if (!tbl) return;
+          const q = inp.value.toLowerCase();
+          tbl.querySelectorAll('tbody tr').forEach(tr => {
+            tr.style.display = tr.textContent.toLowerCase().includes(q) ? '' : 'none';
+          });
+        }
+      });
+    });
+
+    document.getElementById('btnDownload').addEventListener('click', () => {
+      if (!resultData) return;
+      const merged = getFiltered();
+      const byStatus = { LUNAS: [], TITIP: [], BELUM_BAYAR: [], BAYAR_TANPA_TAGIHAN_DTH: [] };
+      merged.forEach(r => { if (byStatus[r.status]) byStatus[r.status].push(r); });
+      const wb = XLSX.utils.book_new();
+      const sumRows = Object.entries(byStatus).map(([k, list]) => ({
+        Status: k, 'Jumlah Faktur': list.length,
+        'Total Tagihan DTH': list.reduce((s,r)=>s+(r.tagihan_dth||0),0),
+        'Total Bayar': list.reduce((s,r)=>s+(r.total_bayar||0),0),
+        'Sisa': list.reduce((s,r)=>s+(r.sisa||0),0)
+      }));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sumRows), 'RINGKASAN');
+      const pick = (obj, keys) => { const o={}; keys.forEach(k=>o[k]=obj[k]); return o; };
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(byStatus.LUNAS.map(r=>pick(r,['no_faktur','nama_outlet','salesman_dth','tagihan_dth','total_bayar','minyak_cash','minyak_transfer','rupa_cash','rupa_transfer','sheet_dth','sheet_laporan']))), 'LUNAS');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(byStatus.TITIP.map(r=>pick(r,['no_faktur','nama_outlet','salesman_dth','tagihan_dth','total_bayar','sisa','minyak_cash','minyak_transfer','rupa_cash','rupa_transfer','ket_laporan','sheet_dth','sheet_laporan']))), 'TITIP');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(byStatus.BELUM_BAYAR.map(r=>pick(r,['no_faktur','nama_outlet','salesman_dth','tagihan_dth','ket_dth','sheet_dth']))), 'BELUM_BAYAR');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(byStatus.BAYAR_TANPA_TAGIHAN_DTH.map(r=>pick(r,['no_faktur','nama_toko','sales_laporan','tagihan_laporan','total_bayar','minyak_cash','minyak_transfer','rupa_cash','rupa_transfer','ket_laporan','sheet_laporan','section']))), 'BAYAR_TANPA_TAGIHAN');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(merged.map(r => { const {_months,...rest}=r; return rest; })), 'SEMUA_DATA');
+      XLSX.writeFile(wb, 'HASIL_ANALISIS_DTH_LAPORAN.xlsx');
+    });
+  </script>
+</body>
+</html>
