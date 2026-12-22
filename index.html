@@ -1082,7 +1082,9 @@
         <button type="button" onclick="backupDownloadFile()">⬇️ Unduh File Backup (manual)</button>
         <hr>
         <button type="button" class="primary" onclick="sbKirim()">☁️ Kirim Data ke Server</button>
+        <button type="button" onclick="sbSalinLink()">📋 Copy Link Lihat Saja</button>
         <button type="button" onclick="sbAmbil()">📥 Ambil Data dari Server</button>
+        <button type="button" onclick="sbMatikanLink()">🚫 Matikan Link Lihat</button>
         <hr>
         <button type="button" onclick="restoreFromFolder()">♻️ Restore dari Folder Google Drive</button>
         <button type="button" onclick="document.getElementById('restoreFileInput').click()">📂 Restore dari File Backup...</button>
@@ -6118,6 +6120,7 @@ async function handleRestoreFile(ev){
    Kunci publishable memang boleh ada di halaman; data dilindungi login + policy. */
 const SB_URL='https://najhkqfueowgeeemctpk.supabase.co';
 const SB_KEY='sb_publishable_N-iE5a2kVGOZ-ITOVij8hQ_Wy3zCgiK';
+const SB_PEMILIK='ef9bc45c-d2c3-4572-a1bd-6e743061212f'; // UID akun pemilik data
 let _sbSesi=null, _sbSibuk=false;
 
 async function sbFetch(path, opt){
@@ -6163,6 +6166,7 @@ async function sbKirim(){
   if(_sbSibuk) return; _sbSibuk=true;
   try{
     if(!(await sbLogin())) return;
+    if(_sbSesi.uid!==SB_PEMILIK){ _sbSesi=null; throw new Error('Akun ini hanya untuk melihat, tidak bisa mengirim data.'); }
     const data=await collectAllBackupData();
     const gagal=['penjualan','uangmasuk','dth','ar'].filter(k=>data[k]&&data[k].error);
     if(gagal.length) throw new Error('Data '+gagal.join(', ')+' tidak terbaca. Buka tab tersebut dulu, lalu coba lagi.');
@@ -6173,7 +6177,10 @@ async function sbKirim(){
     for(const nama of ['backup-'+todayStr()+'.json','terbaru.json']){
       await sbFetch('/storage/v1/object/rekap-dth-backup/'+_sbSesi.uid+'/'+nama,{method:'POST',headers:{'Content-Type':'application/json','x-upsert':'true'},body:json});
     }
-    alert('✅ Data berhasil dikirim ke server.');
+    const t=await sbToken();
+    if(t) await sbBagikan(t,json);
+    localStorage.setItem('sbPemilik','1');
+    alert('✅ Data berhasil dikirim ke server.'+(t?' Data di link lihat ikut diperbarui.':''));
   }catch(e){ alert('Gagal kirim: '+(e.message||e)); }
   finally{ _sbSibuk=false; }
 }
@@ -6182,16 +6189,118 @@ async function sbAmbil(){
   if(_sbSibuk) return; _sbSibuk=true;
   try{
     if(!(await sbLogin())) return;
-    const res=await sbFetch('/storage/v1/object/authenticated/rekap-dth-backup/'+_sbSesi.uid+'/terbaru.json');
+    const res=await sbFetch('/storage/v1/object/authenticated/rekap-dth-backup/'+SB_PEMILIK+'/terbaru.json');
     const obj=await res.json();
     const kapan=obj._meta&&obj._meta.exportedAt ? new Date(obj._meta.exportedAt).toLocaleString('id-ID') : '?';
     if(!confirm('PERINGATAN: semua data di perangkat ini akan DITIMPA dengan data server (dikirim '+kapan+'). Lanjutkan?')) return;
+    await sbSiapkanPenyimpanan();
     await restoreAllBackupData(obj);
     alert('✅ Data server sudah diambil. Halaman akan dimuat ulang.');
     location.reload();
   }catch(e){ alert('Gagal ambil data: '+(e.message||e)); }
   finally{ _sbSibuk=false; }
 }
+
+/* ---- Link lihat tanpa login: .../#lihat=KODE ----
+   Siapa pun yang memegang link bisa membaca datanya. */
+const SB_BAGI='rekap-dth-bagikan';
+
+async function sbToken(){
+  try{
+    const res=await sbFetch('/storage/v1/object/authenticated/rekap-dth-backup/'+SB_PEMILIK+'/link.json?t='+Date.now());
+    return (await res.json()).t||'';
+  }catch(e){ if(/not.?found/i.test(e.message)) return ''; throw e; }
+}
+async function sbSimpan(path, isi){
+  await sbFetch('/storage/v1/object/'+path,{method:'POST',headers:{'Content-Type':'application/json','x-upsert':'true','cache-control':'max-age=0'},body:isi});
+}
+function sbBagikan(t,json){ return sbSimpan(SB_BAGI+'/'+t+'.json', json); }
+
+async function sbLoginPemilik(){
+  if(!(await sbLogin())) return false;
+  if(_sbSesi.uid!==SB_PEMILIK){ _sbSesi=null; throw new Error('Hanya pemilik data yang bisa mengatur link.'); }
+  return true;
+}
+
+async function sbSalinLink(){
+  if(_sbSibuk) return; _sbSibuk=true;
+  try{
+    if(!(await sbLoginPemilik())) return;
+    if(!confirm('Siapa pun yang memegang link ini bisa melihat SEMUA data penjualan dan pelanggan, tanpa login. Lanjutkan?')) return;
+    const data=await collectAllBackupData();
+    if(['penjualan','uangmasuk','dth','ar'].some(k=>data[k]&&data[k].error)) throw new Error('Ada data yang tidak terbaca. Buka semua tab dulu, lalu coba lagi.');
+    if(!data.penjualan.tx.length && !data.uangmasuk.tx.length) throw new Error('Data di perangkat ini kosong.');
+    let t=await sbToken();
+    if(!t){
+      t=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+      await sbSimpan('rekap-dth-backup/'+SB_PEMILIK+'/link.json', JSON.stringify({t:t}));
+    }
+    await sbBagikan(t, await stringifyBackupInWorker(data));
+    localStorage.setItem('sbPemilik','1');
+    const link=location.origin+location.pathname+'#lihat='+t;
+    try{ await navigator.clipboard.writeText(link); alert('✅ Link sudah disalin. Tinggal tempel (Ctrl+V) dan kirim.'); }
+    catch(e){ prompt('Salin link ini (Ctrl+C), lalu kirim:', link); }
+  }catch(e){ alert('Gagal membuat link: '+(e.message||e)); }
+  finally{ _sbSibuk=false; }
+}
+
+async function sbMatikanLink(){
+  if(_sbSibuk) return; _sbSibuk=true;
+  try{
+    if(!(await sbLoginPemilik())) return;
+    const t=await sbToken();
+    if(!t){ alert('Tidak ada link yang aktif.'); return; }
+    if(!confirm('Matikan link lihat? Link lama tidak bisa dipakai lagi.')) return;
+    await sbFetch('/storage/v1/object/'+SB_BAGI+'/'+t+'.json',{method:'DELETE'});
+    await sbSimpan('rekap-dth-backup/'+SB_PEMILIK+'/link.json', JSON.stringify({t:''}));
+    alert('✅ Link sudah dimatikan.');
+  }catch(e){ alert('Gagal mematikan link: '+(e.message||e)); }
+  finally{ _sbSibuk=false; }
+}
+
+/* Di perangkat baru, tunggu tab Penjualan & Uang Masuk membuat database-nya.
+   Tanpa ini data tidak tersimpan. */
+async function sbSiapkanPenyimpanan(){
+  ensureFrameLoaded('frame-uangmasuk');
+  const perlu=['rekapPenjualan_v2','rekapUangMasuk_v1'];
+  for(let i=0;i<60;i++){
+    const ada=(await indexedDB.databases()).map(d=>d.name);
+    if(perlu.every(n=>ada.includes(n))){
+      let siap=true;
+      for(const n of perlu){
+        const db=await idbOpenNoVersion(n);
+        if(!db.objectStoreNames.contains('tx') || !db.objectStoreNames.contains('meta')) siap=false;
+        db.close();
+      }
+      if(siap) return;
+    }
+    await new Promise(r=>setTimeout(r,500));
+  }
+  throw new Error('Penyimpanan belum siap. Muat ulang halaman, lalu coba lagi.');
+}
+
+async function sbBukaLinkLihat(){
+  const m=location.hash.match(/^#lihat=([a-f0-9]{32})$/);
+  if(!m) return;
+  if(localStorage.getItem('sbPemilik')){ alert('Ini perangkat pemilik data, jadi link lihat tidak dijalankan.'); return; }
+  const lama=localStorage.getItem('sbLihatWaktu');
+  try{
+    const res=await fetch(SB_URL+'/storage/v1/object/public/'+SB_BAGI+'/'+m[1]+'.json?t='+Date.now(),{cache:'no-store'});
+    if(!res.ok) throw new Error('Link sudah tidak berlaku.');
+    const obj=await res.json();
+    const waktu=obj._meta&&obj._meta.exportedAt;
+    if(waktu===lama) return;
+    await sbSiapkanPenyimpanan();
+    if(!lama){
+      const d=await collectAllBackupData();
+      if((d.penjualan.tx.length || d.uangmasuk.tx.length) && !confirm('Perangkat ini sudah berisi data rekap. Ganti dengan data dari link?')) return;
+    }
+    await restoreAllBackupData(obj);
+    localStorage.setItem('sbLihatWaktu',waktu);
+    location.reload();
+  }catch(e){ alert('Gagal memuat data: '+(e.message||e)); }
+}
+window.addEventListener('load', sbBukaLinkLihat);
 
 /* ---- inisialisasi saat halaman dibuka ---- */
 (async function initBackupSystem(){
