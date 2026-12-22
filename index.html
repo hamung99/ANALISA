@@ -493,7 +493,7 @@
   .scan-table tfoot td{font-weight:700;background:#fff3cd}
   
   /* ===== TABEL 4 SUMBER DATA ===== */
-  .scan-table-multi{border-collapse:collapse;width:100%;font-size:11px;table-layout:fixed;min-width:1480px}
+  .scan-table-multi{border-collapse:collapse;width:100%;font-size:11px;table-layout:fixed;min-width:1650px}
   .scan-table-multi th{padding:5px 4px;position:sticky;top:0;text-align:left;z-index:10;white-space:nowrap;font-weight:700;color:#fff;overflow:hidden;text-overflow:ellipsis}
   .scan-table-multi td{padding:4px 4px;border-bottom:1px solid #e2e8f0;white-space:nowrap;vertical-align:middle;overflow:hidden;text-overflow:ellipsis}
   .scan-table-multi td.num{text-align:right;font-variant-numeric:tabular-nums}
@@ -506,20 +506,20 @@
 
   /* Lebar proporsional — tanggal sempit (dd/mm/yy), ket UM/DTH/AR lebih lega */
   .scan-table-multi col.c-no{width:28px}
-  .scan-table-multi col.c-tgl{width:42px}
+  .scan-table-multi col.c-tgl{width:62px}
   .scan-table-multi col.c-jt{width:56px}
   .scan-table-multi col.c-od{width:62px}
   .scan-table-multi col.c-sisa{width:66px}
-  .scan-table-multi col.c-faktur{width:82px}
-  .scan-table-multi col.c-sales{width:40px}
+  .scan-table-multi col.c-faktur{width:112px}
+  .scan-table-multi col.c-sales{width:52px}
   .scan-table-multi col.c-nom{width:68px}
-  .scan-table-multi col.c-bayar{width:44px}
+  .scan-table-multi col.c-bayar{width:50px}
   .scan-table-multi col.c-produk{width:42px}
   .scan-table-multi col.c-cust{width:90px}
   .scan-table-multi col.c-alamat{width:92px}
-  .scan-table-multi col.c-um-tgl{width:42px}
+  .scan-table-multi col.c-um-tgl{width:62px}
   .scan-table-multi col.c-um-faktur{width:112px}
-  .scan-table-multi col.c-um-sales{width:40px}
+  .scan-table-multi col.c-um-sales{width:52px}
   .scan-table-multi col.c-um-tag{width:68px}
   .scan-table-multi col.c-um-nom{width:68px}
   .scan-table-multi col.c-um-ket{width:160px}
@@ -528,7 +528,7 @@
   .scan-table-multi col.c-ar-tgl{width:58px}
   .scan-table-multi col.c-ar-ket{width:280px}
   /* Mode ringan (SCAN DATA saja): kolom DTH & Rekap AR disembunyikan sampai tombol "+ DTH & AR" diklik */
-  .scan-table-multi.no-dthar{min-width:0}
+  .scan-table-multi.no-dthar{min-width:1320px}
   .scan-table-multi.no-dthar .h-dth,
   .scan-table-multi.no-dthar .h-ar,
   .scan-table-multi.no-dthar td.dth-tgl,
@@ -573,6 +573,12 @@
   .scan-table-multi thead tr:nth-child(2) th.h-ar{
     background:#f8fafc;color:#475569;
   }
+
+  /* Baris judul kolom: versi muda dari warna grup di atasnya */
+  .scan-table-multi thead tr:nth-child(2) th.h-pen{background:#DBE4FF;color:#1E3A8A}
+  .scan-table-multi thead tr:nth-child(2) th.h-dth{background:#E5E1FF;color:#312E81}
+  .scan-table-multi thead tr:nth-child(2) th.h-um{background:#CCF0EA;color:#115E59}
+  .scan-table-multi thead tr:nth-child(2) th.h-ar{background:#E2E8F0;color:#334155}
 
   /* Fallback jika th.h-* dipakai di luar konteks thead (tetap solid untuk grup) */
   .scan-table-multi th.h-pen{background:#1E3A8A;color:#fff}
