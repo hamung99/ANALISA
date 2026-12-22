@@ -1075,6 +1075,9 @@
         <button type="button" class="primary" onclick="backupToFolder()">💾 Backup Sekarang ke Google Drive</button>
         <button type="button" onclick="backupDownloadFile()">⬇️ Unduh File Backup (manual)</button>
         <hr>
+        <button type="button" class="primary" onclick="sbKirim()">☁️ Kirim Data ke Server</button>
+        <button type="button" onclick="sbAmbil()">📥 Ambil Data dari Server</button>
+        <hr>
         <button type="button" onclick="restoreFromFolder()">♻️ Restore dari Folder Google Drive</button>
         <button type="button" onclick="document.getElementById('restoreFileInput').click()">📂 Restore dari File Backup...</button>
         <input type="file" id="restoreFileInput" accept=".json" style="display:none" onchange="handleRestoreFile(event)">
@@ -6103,6 +6106,85 @@ async function handleRestoreFile(ev){
   } catch(e) {
     alert('File backup tidak valid atau gagal restore: ' + (e.message || e));
   }
+}
+
+/* ---- Kirim / ambil data lewat Supabase Storage (bucket privat 'rekap-dth-backup') ----
+   Kunci publishable memang boleh ada di halaman; data dilindungi login + policy. */
+const SB_URL='https://najhkqfueowgeeemctpk.supabase.co';
+const SB_KEY='sb_publishable_N-iE5a2kVGOZ-ITOVij8hQ_Wy3zCgiK';
+let _sbSesi=null, _sbSibuk=false;
+
+async function sbFetch(path, opt){
+  const h=Object.assign({apikey:SB_KEY}, (opt&&opt.headers)||{});
+  if(_sbSesi) h.Authorization='Bearer '+_sbSesi.token;
+  const res=await fetch(SB_URL+path, Object.assign({cache:'no-store'}, opt, {headers:h}));
+  if(!res.ok){
+    let p=''; try{ const j=await res.json(); p=j.error_description||j.msg||j.message||j.error||''; }catch(e){}
+    if(res.status===401) _sbSesi=null;
+    throw new Error(p||('HTTP '+res.status));
+  }
+  return res;
+}
+
+function sbFormLogin(){
+  return new Promise(resolve=>{
+    const d=document.createElement('dialog');
+    d.style.cssText='border:1px solid #cbd5e1;border-radius:10px;padding:16px;width:280px';
+    d.innerHTML='<form method="dialog" style="display:flex;flex-direction:column;gap:8px">'
+      +'<b>Login Server</b><input name="email" type="email" placeholder="Email" required style="padding:7px">'
+      +'<input name="sandi" type="password" placeholder="Kata sandi" required style="padding:7px">'
+      +'<button value="ok" style="padding:7px">Masuk</button><button value="batal" formnovalidate style="padding:7px">Batal</button></form>';
+    document.body.appendChild(d);
+    const f=d.querySelector('form');
+    f.email.value=localStorage.getItem('sbEmail')||'';
+    d.addEventListener('close',()=>{ const ok=d.returnValue==='ok'; const v=ok?{email:f.email.value.trim(),sandi:f.sandi.value}:null; d.remove(); resolve(v); });
+    d.showModal();
+  });
+}
+
+async function sbLogin(){
+  if(_sbSesi && Date.now()<_sbSesi.habis) return true;
+  _sbSesi=null;
+  const v=await sbFormLogin(); if(!v) return false;
+  const res=await sbFetch('/auth/v1/token?grant_type=password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:v.email,password:v.sandi})});
+  const j=await res.json();
+  _sbSesi={token:j.access_token, uid:j.user.id, habis:Date.now()+(j.expires_in-60)*1000};
+  localStorage.setItem('sbEmail',v.email);
+  return true;
+}
+
+async function sbKirim(){
+  if(_sbSibuk) return; _sbSibuk=true;
+  try{
+    if(!(await sbLogin())) return;
+    const data=await collectAllBackupData();
+    const gagal=['penjualan','uangmasuk','dth','ar'].filter(k=>data[k]&&data[k].error);
+    if(gagal.length) throw new Error('Data '+gagal.join(', ')+' tidak terbaca. Buka tab tersebut dulu, lalu coba lagi.');
+    const nP=data.penjualan.tx.length, nU=data.uangmasuk.tx.length;
+    if(!nP && !nU) throw new Error('Data di perangkat ini kosong, jadi tidak dikirim.');
+    if(!confirm('Kirim ke server: '+nP+' baris Penjualan dan '+nU+' baris Uang Masuk.\nData "terbaru" di server akan DITIMPA. Lanjutkan?')) return;
+    const json=await stringifyBackupInWorker(data);
+    for(const nama of ['backup-'+todayStr()+'.json','terbaru.json']){
+      await sbFetch('/storage/v1/object/rekap-dth-backup/'+_sbSesi.uid+'/'+nama,{method:'POST',headers:{'Content-Type':'application/json','x-upsert':'true'},body:json});
+    }
+    alert('✅ Data berhasil dikirim ke server.');
+  }catch(e){ alert('Gagal kirim: '+(e.message||e)); }
+  finally{ _sbSibuk=false; }
+}
+
+async function sbAmbil(){
+  if(_sbSibuk) return; _sbSibuk=true;
+  try{
+    if(!(await sbLogin())) return;
+    const res=await sbFetch('/storage/v1/object/authenticated/rekap-dth-backup/'+_sbSesi.uid+'/terbaru.json');
+    const obj=await res.json();
+    const kapan=obj._meta&&obj._meta.exportedAt ? new Date(obj._meta.exportedAt).toLocaleString('id-ID') : '?';
+    if(!confirm('PERINGATAN: semua data di perangkat ini akan DITIMPA dengan data server (dikirim '+kapan+'). Lanjutkan?')) return;
+    await restoreAllBackupData(obj);
+    alert('✅ Data server sudah diambil. Halaman akan dimuat ulang.');
+    location.reload();
+  }catch(e){ alert('Gagal ambil data: '+(e.message||e)); }
+  finally{ _sbSibuk=false; }
 }
 
 /* ---- inisialisasi saat halaman dibuka ---- */
